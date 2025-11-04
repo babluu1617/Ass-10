@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopLuxe - Modern Shopping</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* --- BLUE/GRAY THEME --- */
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f3f4f6; /* gray-100 */ 
+        }
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .form-input { @apply w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow; }
+        .btn-primary { @apply w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 transition-all duration-200 ease-in-out shadow-lg hover:shadow-xl hover:-translate-y-0.5 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center gap-2; }
+        .btn-secondary { @apply bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded-lg hover:bg-gray-300 transition-all duration-200 ease-in-out hover:-translate-y-0.5 flex items-center justify-center gap-2; }
+        .icon-btn { @apply text-gray-500 hover:text-blue-600 transition-colors; }
+        
+        #app-wrapper.modal-open > #app-container { filter: blur(5px); transform: scale(0.99); }
+        
+        @keyframes cart-shake { 10%, 90% { transform: scale(1.1) rotate(-3deg); } 20%, 80% { transform: scale(1.1) rotate(3deg); } 30%, 50%, 70% { transform: scale(1.1) rotate(-3deg); } 40%, 60% { transform: scale(1.1) rotate(3deg); } 100% { transform: scale(1); } }
+        .cart-shake-animation { animation: cart-shake 0.82s both; }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loader { animation: spin 1s linear infinite; }
+    </style>
+</head>
+<body>
+    <!-- Loading overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-white/50 backdrop-blur-sm z-[60] flex items-center justify-center hidden"><div class="w-16 h-16 border-4 border-t-blue-600 border-gray-200 rounded-full loader"></div></div>
+    <!-- Authentication modal -->
+    <div id="auth-modal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden"></div>
+
+    <!-- Main application wrapper -->
+    <div id="app-wrapper">
+        <div id="app-container" class="max-w-screen-2xl mx-auto bg-white shadow-xl my-0 md:my-8 rounded-none md:rounded-xl transition-all duration-300">
+            <!-- Header section (blue background) -->
+            <header id="main-header" class="sticky top-0 bg-blue-600 p-4 z-40 shadow-lg flex justify-between items-center rounded-t-none md:rounded-t-xl"></header>
+            
+            <!-- Main content area where pages are rendered -->
+            <main class="min-h-[calc(100vh-200px)]">
+                <div id="page-products" class="page"></div>
+                <div id="page-product-detail" class="page"></div>
+                <div id="page-cart" class="page"></div>
+                <div id="page-wishlist" class="page"></div>
+                <div id="page-checkout" class="page"></div>
+                <div id="page-confirmation" class="page"></div>
+                <div id="page-track" class="page"></div>
+            </main>
+
+            <!-- Footer section -->
+            <footer id="main-footer" class="bg-gray-900 text-white p-8 rounded-b-none md:rounded-b-xl"></footer>
+        </div>
+    </div>
+
+<script>
+// --- START: SERVER-SIDE SIMULATION ---
+// Simulates backend calls for fetching data and processing orders.
+const Server = {
+    _inventory: [
+        // Product data objects... (Keeping the data the same as the previous versions for consistency)
+        { id: 1, name: "Apple AirPods Pro 3 Wireless Earbuds, Active Noise Cancellation, Live Translation, Heart Rate Sensing, Bluetooth Headphones, Spatial Audio, High-Fidelity Sound, USB-C Charging", price: 149.99, original_price: 179.99, rating: 4.8, stock: 15, wishlisted: false, images: ["https://m.media-amazon.com/images/I/61o7EzoRpBL._SX466_.jpg", "https://m.media-amazon.com/images/I/61o7EzoRpBL._SX466_.jpg", "https://m.media-amazon.com/images/I/61cn6szj1+L._SX466_.jpg"], category: 'Electronics', description: 'Immerse yourself in high-fidelity audio with these comfortable, long-lasting wireless headphones with active noise cancellation.', delivery_estimate: 2, specs: { Brand: 'Aura', Color: 'Matte Black', Connectivity: 'Bluetooth 5.2' }, reviews: [{user: 'Alex', rating: 5, comment: 'Amazing sound quality and battery life!'}, {user: 'Maria', rating: 4, comment: 'Very comfortable, but noise cancelling could be better.'}] },
+        { id: 2, name: "Samsung Galaxy Watch6 Classic (Black, 47mm) | Rotating Bezel | LTE | Monitor BP and ECG | Track Sleep | Track Health | Upto 40hrs Charge with Fast Charging | Galaxy Ecosystem | IP68 Rating", price: 349.00, original_price: 399.00, rating: 4.9, stock: 25, wishlisted: true, images: ["https://m.media-amazon.com/images/I/71sRBqqrOpL._SX569_.jpg"], category: 'Electronics', description: 'Stay connected and track your fitness goals with the latest in wearable technology.', delivery_estimate: 1, specs: { Brand: 'Chrono', Display: 'OLED Retina', Water_Resistance: '50m' }, reviews: [{user: 'John D.', rating: 5, comment: 'The best smartwatch I have ever owned. Flawless.'}] },
+        { id: 3, name: "Corsair K100 RGB Optical-Mechanical Gaming Keyboard - Midnight Gold Opx RGB Optical Mechanical Keyswitches - Axon Hyper-Processing Technology for 8X Faster Throughput - 44-Zone RGB Lightedge", price: 120.50, original_price: null, rating: 4.7, stock: 30, wishlisted: false, images: ["https://m.media-amazon.com/images/I/81fCN+zcADL._SX679_.jpg", "https://m.media-amazon.com/images/I/81fCN+zcADL._SX679_.jpg", "https://m.media-amazon.com/images/I/91lcQ-Qoz-L._SX679_.jpg"], category: 'Electronics', description: 'Experience tactile feedback and customizable RGB lighting for the ultimate typing and gaming experience.', delivery_estimate: 3, specs: { Brand: 'Forge', Switches: 'Blue Tactile', Backlight: 'Full RGB' }, reviews: [{user: 'Kenji', rating: 5, comment: 'A joy to type on. The RGB is brilliant.'}] },
+        { id: 4, name: "Rynox Unisex Adult H2Go Pro 3 Rain Standard Length Jacket I 15000mm Waterproof Nylon Shell | Motorcycle Riding Rain Jacket | Heat Sealed Seams | Drycore WR Zippers - Black, 3XL", price: 250.00, original_price: null, rating: 4.6, stock: 0, wishlisted: false, images: ["https://m.media-amazon.com/images/I/516b0e5WnSL._SY450_.jpg", "https://m.media-amazon.com/images/I/516b0e5WnSL._SY450_.jpg", "https://m.media-amazon.com/images/I/516b0e5WnSL._SY450_.jpg"], category: 'Apparel', description: 'A waterproof, windproof, and breathable jacket designed for the toughest mountain conditions.', delivery_estimate: 4, specs: { Brand: 'Vertex', Material: 'Gore-Tex', Color: 'Forest Green' }, reviews: [{user: 'Chloe', rating: 5, comment: 'Kept me dry in a downpour. Worth every penny.'}] },
+        { id: 5, name: "CarryPro 30L Overnighter Duffle Backpack – Fits 15.6” Laptop | 2-Way Carry with 180° Easy Access | Water-Resistant Travel Bag with Raincover, Sling Belt & 5 Bonus Velcro Stickers | 2-Year Warranty", price: 79.99, original_price: 89.99, rating: 4.7, stock: 100, wishlisted: false, images: ["https://m.media-amazon.com/images/I/81CA2X49wmL._SX569_.jpg", "https://m.media-amazon.com/images/I/7157Aq6jfmL._SX569_.jpg", "https://m.media-amazon.com/images/I/71EKtbhczxL._SX569_.jpg"], category: 'Accessories', description: 'A sleek, durable backpack with a dedicated laptop compartment and multiple pockets for organization.', delivery_estimate: 2, specs: { Brand: 'Transit', Capacity: '25L', Material: 'Recycled Nylon' }, reviews: [{user: 'Sam', rating: 5, comment: 'Perfect for my daily commute. Fits everything I need.'}] },
+        { id: 6, name: "Woodland Men Mammoth Charcoal Black", price: 110.00, original_price: null, rating: 4.5, stock: 60, wishlisted: true, images: ["https://m.media-amazon.com/images/I/81M5rCEsQcL._SX575_.jpg", "https://m.media-amazon.com/images/I/51R8HpsKe0L._SY575_.jpg", "https://m.media-amazon.com/images/I/61ZjPXBpJBL._SY575_.jpg"], category: 'Apparel', description: 'Timeless style meets modern comfort in these versatile leather sneakers.', delivery_estimate: 3, specs: { Brand: 'Nike', Material: 'Genuine Leather', Color: 'White' }, reviews: [{user: 'Isabella', rating: 4, comment: 'Stylish and comfortable, but they run a little small.'}] },
+        { id: 7, name: "PAJAKA South Indian Filter Coffee Maker - 150 ML Capacity, Stainless Steel Madras Kaapi Kappi Drip Decoction Coffee Brewer, Small Size for 1-2 Cups, Home & Kitchen", price: 55.00, original_price: 65.00, rating: 4.9, stock: 50, wishlisted: false, images: ["https://m.media-amazon.com/images/I/8109B7Ygo7L._SX679_.jpg"], category: 'Home', description: 'Brew the perfect cup of coffee with this elegant glass carafe and stainless steel filter.', delivery_estimate: 2, specs: { Brand: 'Artisan', Capacity: '800ml', Material: 'Borosilicate Glass' }, reviews: [{user: 'David', rating: 5, comment: 'Makes my morning coffee routine feel special. Great quality.'}] },
+        { id: 8, name: "Samsung Galaxy Z Fold6 5G Smartphone with Galaxy AI (Silver Shadow, 12GB RAM, 256GB Storage), 50MP High-Resolution Camera, Snapdragon 8 Gen 3, Google Gemini", price: 999.99, original_price: 1049.99, rating: 4.8, stock: 15, wishlisted: false, images: ["https://m.media-amazon.com/images/I/61BgEfmZC8L._SX679_.jpg", "https://m.media-amazon.com/images/I/71PTVoru0mL._SX679_.jpg", "https://m.media-amazon.com/images/I/71dLAXjMqAL._SX679_.jpg"], category: 'Electronics', description: 'Welcome to the era of mobile AI. With Galaxy Z Fold6 in your hands, you can unleash whole new levels of creativity, productivity and possibility on its immersive, big screen.', delivery_estimate: 2, specs: { Brand: 'Aura', Color: 'Matte Black', Connectivity: 'Bluetooth 5.2' }, reviews: [{user: 'Alex', rating: 5, comment: 'Amazing sound quality and battery life!'}, {user: 'Maria', rating: 4, comment: 'Very comfortable, but noise cancelling could be better.'}] },
+    ],
+    _orders: {},
+    // Async function to simulate fetching products from a server
+    async fetchProducts() { 
+        await new Promise(r => setTimeout(r, 800)); // Simulate network delay
+        return JSON.parse(JSON.stringify(this._inventory)); // Return a deep copy
+    },
+    // Async function to simulate fetching a single product
+    async fetchProduct(id) { 
+        await new Promise(r => setTimeout(r, 400)); 
+        return JSON.parse(JSON.stringify(this._inventory.find(p => p.id === id))); 
+    },
+    // Async function to simulate processing a payment
+    async processPayment() { 
+        await new Promise(r => setTimeout(r, 1500)); 
+        return { success: true }; // Simulate successful payment
+    },
+    // Async function to simulate creating an order
+    async createOrder(items) { 
+        await new Promise(r => setTimeout(r, 800)); 
+        const id = `ORD${Date.now()}`; 
+        this._orders[id] = {id, status: "Confirmed", history: [{status: "Confirmed", date: new Date().toISOString().split('T')[0], location: "Processing Center" }]}; 
+        return { success: true, orderId: id }; 
+    },
+    // Async function to simulate fetching tracking info
+    async fetchTrackingInfo(id) { 
+        await new Promise(r => setTimeout(r, 600)); 
+        return this._orders[id] || null; // Return order or null if not found
+    }
+};
+// --- END: SERVER-SIDE SIMULATION ---
+
+// --- START: CLIENT-SIDE APPLICATION ---
+class EcommerceApp {
+    // Constructor initializes application state
+    constructor() {
+        this.cart = [];         // Array to hold cart items
+        this.wishlist = [];     // Array of wishlisted product IDs (not used in this version but kept for consistency)
+        this.currentUser = null;// Holds user data if logged in
+        this.products = [];     // Array to hold all products fetched from server
+        // State for filtering and sorting
+        this.currentFilter = 'all'; 
+        this.currentSort = 'rating';
+        this.currentSearch = '';
+    }
+
+    // Initializes the application: loads data, sets up UI
+    async init() {
+        // Load user, cart, and wishlist data from localStorage
+        this.currentUser = JSON.parse(localStorage.getItem('currentUser'));
+        this.cart = JSON.parse(localStorage.getItem('cart')) || [];
+        const wishlistedIds = JSON.parse(localStorage.getItem('wishlist')) || [];
+        
+        // Show loader while fetching products
+        this.showLoader();
+        this.products = await Server.fetchProducts();
+        this.hideLoader();
+        
+        // Update product data with wishlist status from localStorage
+        this.products.forEach(p => {
+            if (wishlistedIds.includes(p.id)) p.wishlisted = true;
+        });
+        
+        // Render initial UI components
+        this.updateHeader();
+        this.renderFooter();
+        // Navigate to the default products page
+        this.navigateTo('products');
+    }
+
+    // --- Core UI & State Management ---
+    // Shows the loading spinner overlay
+    showLoader() { document.getElementById('loading-overlay').classList.remove('hidden'); }
+    // Hides the loading spinner overlay
+    hideLoader() { document.getElementById('loading-overlay').classList.add('hidden'); }
+
+    // Handles navigation between different pages/views
+    navigateTo(page, context = {}) {
+        // Hide all pages
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        // Show the target page
+        const pageEl = document.getElementById(`page-${page}`);
+        if(pageEl) pageEl.classList.add('active');
+        // Scroll to top of the page
+        window.scrollTo(0, 0);
+        
+        // Define functions to render each page
+        const pageRenderers = {
+            'products': this.renderProductsPage, 
+            'product-detail': () => this.renderProductDetailPage(context.productId),
+            'cart': this.renderCartPage, 
+            'wishlist': this.renderWishlistPage,
+            'checkout': this.renderCheckoutPage, 
+            'confirmation': () => this.renderConfirmationPage(context.orderId),
+            'track': () => this.renderTrackingPage(context.orderId)
+        };
+        // Call the appropriate render function based on the page name
+        (pageRenderers[page] || (() => {})).call(this);
+        // Re-initialize Lucide icons after rendering new content
+        lucide.createIcons();
+    }
+    
+    // Updates the header section (logo, nav, icons, login/user status)
+    updateHeader() {
+        const header = document.getElementById('main-header');
+        
+        // Define HTML for cart and wishlist icons with badges
+        const cartIcon = `<div class="relative cursor-pointer" onclick="app.navigateTo('cart')"><i data-lucide="shopping-cart" class="text-white/80 hover:text-white"></i><span id="cart-item-count" class="absolute -top-2 -right-3 bg-white text-blue-600 text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">${this.cart.reduce((s,i)=>s+i.quantity,0)}</span></div>`;
+        const wishlistIcon = `<div class="relative cursor-pointer" onclick="app.navigateTo('wishlist')"><i data-lucide="heart" class="text-white/80 hover:text-white"></i><span id="wishlist-item-count" class="absolute -top-2 -right-3 bg-rose-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">${this.products.filter(p=>p.wishlisted).length}</span></div>`;
+
+        // Set the main header structure
+        header.innerHTML = `
+            <div class="flex-1 flex justify-start">
+                <div class="text-2xl font-bold text-white cursor-pointer flex items-center gap-2" onclick="app.navigateTo('products')">
+                    <i data-lucide="shopping-basket"></i>ShopLuxe
+                </div>
+            </div>
+            <nav class="hidden md:flex flex-1 justify-center items-center gap-6">
+                <a href="#" onclick="app.navigateTo('products')" class="font-medium text-white/80 hover:text-white">Home</a>
+                <a href="#" onclick="app.navigateTo('track')" class="font-medium text-white/80 hover:text-white">Track Order</a>
+            </nav>
+            <div id="header-auth-section" class="flex-1 flex justify-end items-center space-x-6"></div>
+        `;
+
+        // Update the right side of the header based on login status
+        const authSection = document.getElementById('header-auth-section');
+        if (this.currentUser) {
+            authSection.innerHTML = `<span class="font-medium text-white/90 hidden lg:block">Welcome, ${this.currentUser.name}</span>${wishlistIcon}${cartIcon}<button onclick="app.handleLogout()" class="bg-blue-500 text-white font-bold py-2 px-3 rounded-lg hover:bg-blue-400 transition-colors flex items-center justify-center gap-2"><i data-lucide="log-out" class="w-4 h-4"></i></button>`;
+        } else {
+            authSection.innerHTML = `${wishlistIcon}${cartIcon}<button onclick="app.showAuthModal()" class="bg-white text-blue-600 font-bold py-2 px-4 rounded-lg hover:bg-gray-100 transition-colors">Login</button>`;
+        }
+        lucide.createIcons(); // Initialize icons in the header
+    }
+    
+    // Renders the footer section
+    renderFooter() {
+        document.getElementById('main-footer').innerHTML = `<div class="grid grid-cols-2 md:grid-cols-4 gap-8"><div class="col-span-2 md:col-span-1"><h3 class="font-bold text-lg mb-2 flex items-center gap-2"><i data-lucide="shopping-basket"></i>ShopLuxe</h3><p class="text-gray-300 text-sm">The best products, delivered to your door.</p></div><div><h3 class="font-bold mb-2">Shop</h3><a href="#" onclick="app.setFilter('Electronics'); app.navigateTo('products');" class="block text-gray-300 hover:text-white text-sm">Electronics</a><a href="#" onclick="app.setFilter('Apparel'); app.navigateTo('products');" class="block text-gray-300 hover:text-white text-sm">Apparel</a></div><div><h3 class="font-bold mb-2">About</h3><a href="#" class="block text-gray-300 hover:text-white text-sm">Our Story</a><a href="#" class="block text-gray-300 hover:text-white text-sm">Careers</a></div><div><h3 class="font-bold mb-2">Support</h3><a href="#" class="block text-gray-300 hover:text-white text-sm">Contact Us</a><a href="#" class="block text-gray-300 hover:text-white text-sm">FAQs</a></div></div><div class="border-t border-gray-700 mt-8 pt-4 text-center text-gray-400 text-sm">&copy; 2025 ShopLuxe. All Rights Reserved.</div>`;
+    }
+
+    // --- Authentication ---
+    // Shows the login/signup modal
+    showAuthModal() {
+        document.getElementById('auth-modal').innerHTML = `<div id="auth-modal-content" class="bg-white rounded-xl shadow-xl p-8 w-full max-w-md"><div class="flex justify-between items-center mb-6"><h2 class="text-2xl font-bold text-gray-800">Welcome</h2><button onclick="app.hideAuthModal()" class="text-2xl font-light text-gray-400 hover:text-gray-700">&times;</button></div><div class="flex border-b mb-6"><button id="signin-tab" onclick="app.switchAuthTab('signin')" class="w-1/2 py-2 font-semibold text-blue-600 border-b-2 border-blue-600">Sign In</button><button id="signup-tab" onclick="app.switchAuthTab('signup')" class="w-1/2 py-2 font-semibold text-gray-500">Sign Up</button></div><form id="signin-form" onsubmit="app.handleLogin(event)"><div class="space-y-4"><input type="email" class="form-input" placeholder="Email Address" required value="customer@example.com"><input type="password" class="form-input" placeholder="Password" required value="password123"></div><button type="submit" class="btn-primary mt-6">Sign In</button></form><form id="signup-form" onsubmit="app.handleSignup(event)" class="hidden"><div class="space-y-4"><input type="text" class="form-input" placeholder="Full Name" required><input type="email" class="form-input" placeholder="Email Address" required><input type="password" class="form-input" placeholder="Create Password" required></div><button type="submit" class="btn-primary mt-6">Create Account</button></form></div>`;
+        document.getElementById('auth-modal').classList.remove('hidden');
+        document.getElementById('app-wrapper').classList.add('modal-open'); // Apply blur effect
+    }
+    // Hides the login/signup modal
+    hideAuthModal() { 
+        document.getElementById('auth-modal').classList.add('hidden'); 
+        document.getElementById('app-wrapper').classList.remove('modal-open'); // Remove blur effect
+    }
+    // Switches between Sign In and Sign Up tabs in the modal
+    switchAuthTab(tab) {
+        const signinTab = document.getElementById('signin-tab'), signupTab = document.getElementById('signup-tab');
+        const signinForm = document.getElementById('signin-form'), signupForm = document.getElementById('signup-form');
+        const active = ['text-blue-600', 'border-blue-600'], inactive = ['text-gray-500'];
+        if (tab === 'signin') { 
+            signinTab.classList.add(...active); signupTab.classList.remove(...active); signupTab.classList.add(...inactive); 
+            signinForm.classList.remove('hidden'); signupForm.classList.add('hidden'); 
+        } else { 
+            signupTab.classList.add(...active); signinTab.classList.remove(...active); signinTab.classList.add(...inactive); 
+            signupForm.classList.remove('hidden'); signinForm.classList.add('hidden'); 
+        }
+    }
+    // Handles the login form submission
+    handleLogin(e) { 
+        e.preventDefault(); 
+        const name = e.target.elements[0].value.split('@')[0].replace(/^\w/, c => c.toUpperCase()); 
+        this.currentUser = { name, email: e.target.elements[0].value }; 
+        localStorage.setItem('currentUser', JSON.stringify(this.currentUser)); 
+        this.updateHeader(); 
+        this.hideAuthModal(); 
+        this.showToast(`Welcome back, ${name}!`); 
+    }
+    // Handles the signup form submission
+    handleSignup(e) { 
+        e.preventDefault(); 
+        const name = e.target.elements[0].value; 
+        this.currentUser = { name, email: e.target.elements[1].value }; 
+        localStorage.setItem('currentUser', JSON.stringify(this.currentUser)); 
+        this.updateHeader(); 
+        this.hideAuthModal(); 
+        this.showToast(`Account created for ${name}!`); 
+    }
+    // Handles user logout
+    handleLogout() { 
+        this.showToast(`Goodbye, ${this.currentUser.name}!`); 
+        this.currentUser = null; 
+        localStorage.removeItem('currentUser'); 
+        this.updateHeader(); 
+    }
+
+    // --- Page Rendering ---
+    // Renders the main products page (controls + grid)
+    async renderProductsPage() {
+        document.getElementById('page-products').innerHTML = `
+            <div class="p-4 md:p-8">
+                <div id="products-controls" class="mb-6"></div>
+                <div id="products-grid"></div>
+            </div>`;
+        this.renderProductControls(); // Render filter bar
+        this.renderProductList();     // Render product grid
+    }
+    
+    // Renders the horizontal filter/sort bar
+    renderProductControls() {
+        const controls = document.getElementById('products-controls');
+        const categories = ['all', ...new Set(this.products.map(p => p.category))]; // Get unique categories
+        
+        controls.innerHTML = `
+            <div class="bg-white p-4 rounded-xl shadow-md grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none"><i data-lucide="search" class="w-5 h-5 text-gray-400"></i></div>
+                    <input onkeyup="app.handleSearch(event)" type="text" placeholder="Search for products..." class="form-input !pl-10 !bg-gray-100" value="${this.currentSearch}">
+                </div>
+                
+                <div class="flex gap-4">
+                    <select onchange="app.setFilter(event.target.value)" class="form-input !w-full bg-gray-100">
+                        ${categories.map(cat => `<option value="${cat}" ${this.currentFilter === cat ? 'selected' : ''}>${cat === 'all' ? 'All Categories' : cat.charAt(0).toUpperCase() + cat.slice(1)}</option>`).join('')}
+                    </select>
+                    
+                    <select onchange="app.setSort(event.target.value)" class="form-input !w-full bg-gray-100">
+                        ${['rating', 'price-asc', 'price-desc'].map(s => `<option value="${s}" ${this.currentSort === s ? 'selected' : ''}>${s.replace('-',': ').replace('asc', 'Price: Low to High').replace('desc', 'Price: High to Low').replace('rating', 'Sort by Rating').replace(/^\w/, c=>c.toUpperCase())}</option>`).join('')}
+                    </select>
+                </div>
+                <p class="text-sm text-gray-500 md:text-right">
+                    Showing ${this.getVisibleProducts().length} of ${this.products.length} products
+                </p>
+            </div>
+        `;
+        lucide.createIcons(); // Initialize icons in controls
+    }
+    
+    // Renders the grid of product cards
+    renderProductList() {
+        const grid = document.getElementById('products-grid');
+        const visibleProducts = this.getVisibleProducts(); // Get filtered and sorted products
+        
+        // Display message if no products match filters
+        if (visibleProducts.length === 0) { 
+            grid.innerHTML = `<div class="text-center py-16"><i data-lucide="search-x" class="w-16 h-16 mx-auto text-gray-400"></i><h2 class="mt-4 text-xl font-bold">No products found</h2><p class="text-gray-500">Try adjusting your search or filters.</p></div>`; 
+            lucide.createIcons(); 
+            this.renderProductControls(); // Update count display
+            return; 
+        }
+        
+        // Render the product grid
+        grid.innerHTML = `<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">${visibleProducts.map(p => this.getProductCardHTML(p)).join('')}</div>`;
+        lucide.createIcons(); // Initialize icons in product cards
+        this.renderProductControls(); // Update count display
+    }
+
+    // Generates HTML for a single product card
+    getProductCardHTML(p) {
+        const isWishlisted = p.wishlisted;
+        return `
+            <div class="bg-white rounded-xl overflow-hidden shadow-md hover:shadow-xl transition-all duration-300 group">
+                <div class="overflow-hidden h-56 relative">
+                    <img onclick="app.navigateTo('product-detail', { productId: ${p.id} })" src="${p.images[0]}" alt="${p.name}" onerror="this.src='https://placehold.co/300x224/cccccc/cccccc?text=.'" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 cursor-pointer">
+                    
+                    <button onclick="app.addToCart(${p.id})" class="absolute bottom-3 left-3 bg-white text-blue-600 p-2 rounded-full z-10 opacity-0 group-hover:opacity-100 transition-all transform group-hover:scale-110 hover:!scale-125 ${p.stock === 0 ? 'hidden' : ''}" ${p.stock === 0 ? 'disabled' : ''}>
+                        <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                    </button>
+                    <span class="absolute bottom-3 left-3 bg-gray-500 text-white text-xs px-2 py-1 rounded-full ${p.stock > 0 ? 'hidden' : ''}">Out of Stock</span>
+                    
+                    <button onclick="app.toggleWishlist(${p.id}, event)" class="absolute top-3 right-3 bg-white/80 backdrop-blur-sm p-2 rounded-full z-10">
+                        ${isWishlisted ? '<i data-lucide="heart" class="text-rose-500 fill-rose-500"></i>' : '<i data-lucide="heart" class="text-gray-600"></i>'}
+                    </button>
+                    
+                    ${p.original_price ? `<div class="absolute top-3 left-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">${Math.round(((p.original_price - p.price) / p.original_price) * 100)}% OFF</div>` : ''}
+                </div>
+                <div class="p-4">
+                    <h3 onclick="app.navigateTo('product-detail', { productId: ${p.id} })" class="text-sm font-bold truncate text-gray-800 cursor-pointer">${p.name}</h3>
+                    <div class="font-bold text-amber-500 flex items-center gap-1 mt-1">
+                        ${this.getStarRatingHTML(p.rating)}
+                    </div>
+                    <div class="flex justify-between items-center mt-2">
+                        <div>
+                            <p class="text-lg font-extrabold text-gray-900">$${p.price.toFixed(2)}</p>
+                            ${p.original_price ? `<p class="text-xs text-gray-500 line-through">$${p.original_price.toFixed(2)}</p>` : ''}
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+    }
+    
+    // Renders the product detail page
+    async renderProductDetailPage(productId) {
+        const pageEl = document.getElementById('page-product-detail');
+        pageEl.innerHTML = ``; this.showLoader();
+        const p = await Server.fetchProduct(productId); this.hideLoader();
+        if (!p) { pageEl.innerHTML = `<p>Product not found.</p>`; return; }
+        
+        pageEl.innerHTML = `<div class="p-4 md:p-8"><div class="grid grid-cols-1 lg:grid-cols-2 gap-8"><div class="grid grid-cols-6 gap-2"><div class="col-span-1 flex flex-col gap-2">${p.images.map((img, i) => `<img src="${img}" onerror="this.src='https://placehold.co/60x60/cccccc/cccccc?text=.'" class="w-full rounded-md cursor-pointer border-2 ${i===0 ? 'border-blue-600' : 'border-transparent'}" onmouseover="document.getElementById('main-product-image').src = this.src; this.parentElement.querySelectorAll('img').forEach(el => el.classList.remove('border-blue-600')); this.classList.add('border-blue-600');">`).join('')}</div><div class="col-span-5"><img id="main-product-image" src="${p.images[0]}" onerror="this.src='https://placehold.co/600x600/cccccc/cccccc?text=.'" class="w-full rounded-xl shadow-lg"></div></div><div><h1 class="text-4xl font-extrabold text-gray-900">${p.name}</h1><div class="flex items-center gap-2 my-4">${this.getStarRatingHTML(p.rating)}<span class="text-gray-500">(${p.reviews.length} reviews)</span></div><div><span class="text-4xl font-bold text-gray-800">$${p.price.toFixed(2)}</span>${p.original_price ? `<span class="text-xl text-gray-500 line-through ml-2">$${p.original_price.toFixed(2)}</span>` : ''}</div><p class="text-gray-600 my-6">${p.description}</p><div class="border rounded-lg p-4 bg-gray-100"><div class="font-bold text-blue-600">${p.stock > 0 ? `In Stock` : `Out of Stock`}</div><div class="text-gray-600">FREE Delivery by <span class="font-bold">${this.getDeliveryDate(p.delivery_estimate)}</span></div></div><div class="flex items-center gap-4 mt-6"><div class="flex items-center border rounded-lg"><button class="p-3 disabled:text-gray-300" onclick="this.nextElementSibling.stepDown()" ${p.stock === 0 ? 'disabled' : ''}>-</button><input id="detail-qty" type="number" value="${p.stock > 0 ? 1 : 0}" min="${p.stock > 0 ? 1 : 0}" max="${p.stock}" class="w-16 text-center font-bold outline-none" ${p.stock === 0 ? 'disabled' : ''}><button class="p-3 disabled:text-gray-300" onclick="this.previousElementSibling.stepUp()" ${p.stock === 0 ? 'disabled' : ''}>+</button></div><button onclick="app.addToCart(${p.id}, document.getElementById('detail-qty').valueAsNumber)" class="btn-primary flex-1" ${p.stock === 0 ? 'disabled' : ''}><i data-lucide="shopping-cart"></i>Add to Cart</button><button onclick="app.toggleWishlist(${p.id}, event)" class="p-3 border rounded-lg">${p.wishlisted ? '<i data-lucide="heart" class="text-rose-500 fill-rose-500"></i>' : '<i data-lucide="heart" class="text-gray-600"></i>'}</button></div></div></div><div class="mt-12"><h2 class="text-2xl font-bold mb-4">Customer Reviews</h2><div class="space-y-6">${p.reviews.length > 0 ? p.reviews.map(r => `<div class="border-b pb-4"><div class="flex items-center mb-1">${this.getStarRatingHTML(r.rating)}<h4 class="font-bold ml-2">${r.user}</h4></div><p class="text-gray-600">${r.comment}</p></div>`).join('') : '<p class="text-gray-500">No reviews yet.</p>'}</div></div></div>`;
+        lucide.createIcons();
+    }
+    
+    // Renders the shopping cart page
+    renderCartPage() {
+        const pageEl = document.getElementById('page-cart');
+        if (this.cart.length === 0) {
+            pageEl.innerHTML = `<div class="text-center py-24 p-4"><i data-lucide="shopping-cart" class="w-24 h-24 mx-auto text-gray-300"></i><h1 class="mt-6 text-3xl font-bold text-gray-800">Your cart is empty</h1><p class="text-gray-500 mt-2">Looks like you haven't added anything to your cart yet.</p><button onclick="app.navigateTo('products')" class="btn-primary !w-auto mt-6">Start Shopping</button></div>`;
+            lucide.createIcons();
+            return;
+        }
+
+        const subtotal = this.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        const shipping = subtotal > 100 ? 0 : 9.99; // Free shipping over $100
+        const total = subtotal + shipping;
+
+        pageEl.innerHTML = `
+            <div class="p-4 md:p-8"><h1 class="text-3xl font-bold mb-6 text-gray-800">My Cart (${this.cart.reduce((s,i)=>s+i.quantity,0)})</h1>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div class="lg:col-span-2 space-y-4">
+                        ${this.cart.map(item => `
+                            <div class="flex items-center bg-white p-4 rounded-xl shadow-md gap-4">
+                                <img src="${item.images[0]}" alt="${item.name}" onerror="this.src='https://placehold.co/96x96/cccccc/cccccc?text=.'" class="w-24 h-24 object-cover rounded-lg">
+                                <div class="flex-1">
+                                    <h3 class="font-bold text-lg text-gray-800">${item.name}</h3>
+                                    <p class="text-sm text-gray-500">${item.category}</p>
+                                    <p class="text-lg font-bold text-blue-700 mt-1">$${item.price.toFixed(2)}</p>
+                                </div>
+                                <div class="flex items-center border rounded-lg">
+                                    <button onclick="app.updateCartQuantity(${item.id}, ${item.quantity - 1})" class="p-2 ${item.quantity === 1 ? 'text-gray-300 cursor-not-allowed' : 'text-gray-600 hover:text-blue-600'}" ${item.quantity === 1 ? 'disabled' : ''}>&minus;</button>
+                                    <input type="number" value="${item.quantity}" min="1" max="${item.stock}" class="w-12 text-center font-bold outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" readonly>
+                                    <button onclick="app.updateCartQuantity(${item.id}, ${item.quantity + 1})" class="p-2 ${item.quantity >= item.stock ? 'text-gray-300 cursor-not-allowed' : 'text-gray-600 hover:text-blue-600'}" ${item.quantity >= item.stock ? 'disabled' : ''}>&plus;</button>
+                                </div>
+                                <p class="text-xl font-bold w-24 text-right">$${(item.price * item.quantity).toFixed(2)}</p>
+                                <button onclick="app.removeFromCart(${item.id})" class="text-gray-400 hover:text-rose-500"><i data-lucide="trash-2"></i></button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="lg:col-span-1">
+                        <div class="bg-white p-6 rounded-xl shadow-md sticky top-24">
+                            <h2 class="text-2xl font-bold mb-4">Order Summary</h2>
+                            <div class="space-y-3">
+                                <div class="flex justify-between"><span class="text-gray-600">Subtotal</span><span class="font-medium">$${subtotal.toFixed(2)}</span></div>
+                                <div class="flex justify-between"><span class="text-gray-600">Shipping</span><span class="font-medium">${shipping === 0 ? 'FREE' : `$${shipping.toFixed(2)}`}</span></div>
+                                <div class="border-t pt-3 mt-3 flex justify-between"><span class="text-xl font-bold">Total</span><span class="text-xl font-bold">$${total.toFixed(2)}</span></div>
+                            </div>
+                            <button onclick="app.navigateTo('checkout')" class="btn-primary mt-6">Proceed to Checkout</button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        lucide.createIcons();
+    }
+    
+    // Updates the quantity of an item in the cart
+    updateCartQuantity(productId, newQuantity) {
+        const item = this.cart.find(i => i.id === productId);
+        if (!item) return;
+        
+        // Remove item if quantity is zero or less
+        if (newQuantity <= 0) {
+            this.removeFromCart(productId);
+        } else {
+            const product = this.products.find(p => p.id === productId);
+            // Ensure quantity doesn't exceed stock
+            item.quantity = Math.min(newQuantity, product.stock); 
+            localStorage.setItem('cart', JSON.stringify(this.cart)); // Save cart to localStorage
+            this.renderCartPage(); // Re-render cart page
+            this.updateHeader();   // Update header cart count
+        }
+    }
+
+    // Removes an item completely from the cart
+    removeFromCart(productId) {
+        const item = this.cart.find(i => i.id === productId);
+        this.cart = this.cart.filter(i => i.id !== productId); // Filter out the item
+        localStorage.setItem('cart', JSON.stringify(this.cart)); // Save updated cart
+        this.renderCartPage(); // Re-render cart page
+        this.updateHeader();   // Update header cart count
+        this.showToast(`${item.name} removed from cart.`); // Show confirmation
+    }
+    
+    // Renders the wishlist page
+    renderWishlistPage() {
+        const pageEl = document.getElementById('page-wishlist');
+        const wishlistedItems = this.products.filter(p => p.wishlisted); // Get wishlisted products
+        pageEl.innerHTML = `<div class="p-4 md:p-8"><h1 class="text-3xl font-bold mb-6 text-gray-800">My Wishlist (${wishlistedItems.length})</h1>${wishlistedItems.length > 0 ? `<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">${wishlistedItems.map(p => this.getProductCardHTML(p)).join('')}</div>` : `<div class="text-center py-16"><i data-lucide="heart-off" class="w-16 h-16 mx-auto text-gray-400"></i><h2 class="mt-4 text-xl font-bold">Your wishlist is empty</h2><p class="text-gray-500">Click the heart icon on products to save them here.</p></div>`}`;
+        lucide.createIcons();
+    }
+    
+    // Renders the checkout page
+    renderCheckoutPage() {
+        const pageEl = document.getElementById('page-checkout');
+        // Redirect to login if not logged in
+        if (!this.currentUser) {
+            this.showToast('Please log in to proceed to checkout.', true);
+            this.showAuthModal();
+            this.navigateTo('cart'); // Redirect back to cart after showing modal
+            return;
+        }
+        // Redirect to cart if cart is empty
+        if (this.cart.length === 0) {
+            this.showToast('Your cart is empty.', true);
+            this.navigateTo('cart');
+            return;
+        }
+
+        // Calculate order totals
+        const subtotal = this.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+        const shipping = subtotal > 100 ? 0 : 9.99;
+        const total = subtotal + shipping;
+
+        pageEl.innerHTML = `
+            <div class="p-4 md:p-8"><h1 class="text-3xl font-bold mb-6 text-gray-800">Checkout</h1>
+            <form onsubmit="app.handlePlaceOrder(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-md">
+                    <h2 class="text-2xl font-bold mb-4">Shipping Information</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2"><label class="block text-sm font-medium text-gray-700">Full Name</label><input type="text" class="form-input mt-1" value="${this.currentUser.name}" required></div>
+                        <div><label class="block text-sm font-medium text-gray-700">Email Address</label><input type="email" class="form-input mt-1" value="${this.currentUser.email}" required></div>
+                        <div><label class="block text-sm font-medium text-gray-700">Phone Number</label><input type="tel" class="form-input mt-1" placeholder="Your phone number" required></div>
+            
+                        <div class="md:col-span-2"><label class="block text-sm font-medium text-gray-700">Address</label><input type="text" class="form-input mt-1" placeholder="123 Main St" required></div>
+                        <div><label class="block text-sm font-medium text-gray-700">City</label><input type="text" class="form-input mt-1" placeholder="New York" required></div>
+                        <div><label class="block text-sm font-medium text-gray-700">ZIP Code</label><input type="text" class="form-input mt-1" placeholder="10001" required></div>
+                    </div>
+                    
+                    <h2 class="text-2xl font-bold mt-8 mb-4">Payment Method</h2>
+                    <div class="space-y-3">
+                        <label class="flex items-center p-4 border rounded-lg has-[:checked]:bg-blue-50 has-[:checked]:border-blue-600 cursor-pointer">
+                            <input type="radio" name="paymentMethod" value="card" class="mr-3" checked onchange="document.getElementById('card-details').style.display='grid'; document.getElementById('upi-details').style.display='none';">
+                            <i data-lucide="credit-card" class="mr-2"></i> Credit/Debit Card
+                        </label>
+                        <div id="card-details" class="grid grid-cols-3 gap-4 p-4 border rounded-lg ml-8">
+                            <div class="col-span-3"><label class="text-sm">Card Number</label><input type="text" class="form-input mt-1" placeholder="0000 0000 0000 0000"></div>
+                            <div class="col-span-2"><label class="text-sm">Expiry Date</label><input type="text" class="form-input mt-1" placeholder="MM/YY"></div>
+                            <div><label class="text-sm">CVC</label><input type="text" class="form-input mt-1" placeholder="123"></div>
+                        </div>
+
+                        <label class="flex items-center p-4 border rounded-lg has-[:checked]:bg-blue-50 has-[:checked]:border-blue-600 cursor-pointer">
+                            <input type="radio" name="paymentMethod" value="upi" class="mr-3" onchange="document.getElementById('card-details').style.display='none'; document.getElementById('upi-details').style.display='block';">
+                            <i data-lucide="smartphone" class="mr-2"></i> UPI
+                        </label>
+                        <div id="upi-details" class="p-4 border rounded-lg ml-8" style="display: none;">
+                            <label class="text-sm">UPI ID</label><input type="text" class="form-input mt-1" placeholder="yourname@upi">
+                        </div>
+
+                        <label class="flex items-center p-4 border rounded-lg has-[:checked]:bg-blue-50 has-[:checked]:border-blue-600 cursor-pointer">
+                            <input type="radio" name="paymentMethod" value="cod" class="mr-3" onchange="document.getElementById('card-details').style.display='none'; document.getElementById('upi-details').style.display='none';">
+                            <i data-lucide="truck" class="mr-2"></i> Cash on Delivery (COD)
+                        </label>
+                    </div>
+                </div>
+                <div class="lg:col-span-1">
+                    <div class="bg-white p-6 rounded-xl shadow-md sticky top-24">
+                        <h2 class="text-2xl font-bold mb-4">Order Summary</h2>
+                        <div class="space-y-2 max-h-48 overflow-y-auto mb-4 border-b pb-4">
+                            ${this.cart.map(item => `
+                                <div class="flex justify-between items-center text-sm">
+                                    <div>
+                                        <span class="font-bold">${item.quantity} x</span> ${item.name}
+                                    </div>
+                                    <span class="font-medium">$${(item.price * item.quantity).toFixed(2)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex justify-between"><span class="text-gray-600">Subtotal</span><span class="font-medium">$${subtotal.toFixed(2)}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-600">Shipping</span><span class="font-medium">${shipping === 0 ? 'FREE' : `$${shipping.toFixed(2)}`}</span></div>
+                            <div class="border-t pt-3 mt-3 flex justify-between"><span class="text-xl font-bold">Total</span><span class="text-xl font-bold">$${total.toFixed(2)}</span></div>
+                        </div>
+                        <button type="submit" class="btn-primary mt-6">
+                            <i data-lucide="lock"></i> Place Order
+                        </button>
+                    </div>
+                </div>
+            </form>
+            </div>`;
+        lucide.createIcons();
+    }
+
+    // Handles placing the order after checkout form submission
+    async handlePlaceOrder(event) {
+        event.preventDefault(); // Prevent default form submission
+        this.showLoader(); // Show loading spinner
+        
+        // Simulate payment processing
+        const paymentResult = await Server.processPayment();
+        if (paymentResult.success) {
+            // Simulate order creation
+            const orderResult = await Server.createOrder(this.cart);
+            if (orderResult.success) {
+                this.cart = []; // Clear the cart
+                localStorage.removeItem('cart'); // Remove cart from storage
+                this.updateHeader(); // Update header count
+                this.navigateTo('confirmation', { orderId: orderResult.orderId }); // Navigate to confirmation page
+            } else {
+                this.showToast('Could not create order. Please try again.', true); // Show error
+            }
+        } else {
+            this.showToast('Payment failed. Please check your details.', true); // Show payment error
+        }
+        this.hideLoader(); // Hide loading spinner
+    }
+    
+    // Renders the order confirmation page
+    renderConfirmationPage(orderId) {
+        const pageEl = document.getElementById('page-confirmation');
+        pageEl.innerHTML = `
+            <div class="text-center py-24 p-4">
+                <i data-lucide="check-circle" class="w-24 h-24 mx-auto text-blue-500"></i>
+                <h1 class="mt-6 text-3xl font-bold text-gray-800">Thank you for your order!</h1>
+                <p class="text-gray-500 mt-2">Your order has been confirmed.</p>
+                <p class="text-gray-600 font-bold text-lg mt-4">Order ID: <span class="text-blue-600">${orderId}</span></p>
+                <div class="flex gap-4 justify-center mt-8">
+                    <button onclick="app.navigateTo('track', { orderId: '${orderId}' })" class="btn-primary !w-auto">Track My Order</button>
+                    <button onclick="app.navigateTo('products')" class="btn-secondary !w-auto">Continue Shopping</button>
+                </div>
+            </div>`;
+        lucide.createIcons();
+    }
+    
+    // Renders the order tracking page
+    renderTrackingPage(orderId = '') {
+        const pageEl = document.getElementById('page-track');
+        pageEl.innerHTML = `
+            <div class="p-4 md:p-8 max-w-2xl mx-auto">
+                <h1 class="text-3xl font-bold mb-6 text-gray-800 text-center">Track Your Order</h1>
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <p class="text-gray-600 mb-4">Enter your order ID to see its status.</p>
+                    <div class="flex gap-2">
+                        <input id="track-order-id" type="text" class="form-input flex-1" placeholder="Enter Order ID" value="${orderId}">
+                        <button onclick="app.fetchAndRenderTracking()" class="btn-primary !w-auto">Track</button>
+                    </div>
+                    <div id="tracking-results" class="mt-6"></div>
+                </div>
+            </div>`;
+        lucide.createIcons();
+        // If an order ID was passed, fetch tracking info immediately
+        if (orderId) this.fetchAndRenderTracking(); 
+    }
+
+    // Fetches and displays tracking information for an order ID
+    async fetchAndRenderTracking() {
+        const orderId = document.getElementById('track-order-id').value;
+        const resultsEl = document.getElementById('tracking-results');
+        if (!orderId) {
+            resultsEl.innerHTML = `<p class="text-red-500">Please enter an Order ID.</p>`;
+            return;
+        }
+        
+        this.showLoader();
+        resultsEl.innerHTML = ''; // Clear previous results
+        const orderInfo = await Server.fetchTrackingInfo(orderId); // Simulate API call
+        this.hideLoader();
+
+        // Display results or error message
+        if (orderInfo) {
+            resultsEl.innerHTML = `
+                <h3 class="text-xl font-bold">Order Status: <span class="text-blue-600">${orderInfo.status}</span></h3>
+                <p class="text-gray-600">Order ID: ${orderInfo.id}</p>
+                <div class="mt-4 border-t pt-4">
+                    <h4 class="font-bold mb-2">History</h4>
+                    <ul class="space-y-2">
+                        ${orderInfo.history.map(h => `
+                            <li class="flex items-center gap-2">
+                                <i data-lucide="check-circle" class="w-5 h-5 text-blue-500"></i>
+                                <div>
+                                    <strong>${h.status}</strong> - ${new Date(h.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                                    <span class="text-sm text-gray-500 block">${h.location}</span>
+                                </div>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>`;
+        } else {
+            resultsEl.innerHTML = `<p class="text-red-500">No order found with ID: <strong>${orderId}</strong></p>`;
+        }
+        lucide.createIcons(); // Initialize icons in results
+    }
+
+    // --- Actions & Helpers ---
+    // Returns filtered and sorted products based on current state
+    getVisibleProducts() {
+        let prods = this.products;
+        // Apply category filter
+        if (this.currentFilter !== 'all') {
+            prods = prods.filter(p => p.category === this.currentFilter);
+        }
+        // Apply search filter
+        if (this.currentSearch) {
+            const searchTerm = this.currentSearch.toLowerCase();
+            prods = prods.filter(p => p.name.toLowerCase().includes(searchTerm) || p.description.toLowerCase().includes(searchTerm));
+        }
+        // Apply sorting
+        const sorters = { 
+            'rating': (a,b) => b.rating - a.rating, 
+            'price-asc': (a,b) => a.price - b.price, 
+            'price-desc': (a,b) => b.price - a.price 
+        };
+        prods.sort(sorters[this.currentSort]);
+        return prods;
+    }
+    
+    // Updates the current category filter and re-renders products
+    setFilter(cat) { this.currentFilter = cat; this.navigateTo('products'); }
+    // Updates the current sort order and re-renders products
+    setSort(sort) { this.currentSort = sort; this.renderProductList(); }
+    // Updates the current search term and re-renders products
+    handleSearch(e) { this.currentSearch = e.target.value; this.renderProductList(); }
+
+    // Adds a product to the cart or increases its quantity
+    addToCart(productId, qty = 1) {
+        // Ensure qty is a number, default to 1 if not
+        const quantityToAdd = Number.isInteger(qty) ? Math.max(1, qty) : 1;
+        const product = this.products.find(p => p.id === productId);
+        
+        // Check if enough stock is available
+        if (product.stock < quantityToAdd) {
+            this.showToast('Not enough items in stock.', true);
+            return;
+        }
+        
+        const cartItem = this.cart.find(item => item.id === productId);
+        if (cartItem) {
+             // Check if adding exceeds stock
+            if (cartItem.quantity + quantityToAdd > product.stock) {
+                this.showToast(`Cannot add more than ${product.stock} items to cart.`, true);
+                cartItem.quantity = product.stock; // Set quantity to max available
+            } else {
+                cartItem.quantity += quantityToAdd; // Increase quantity
+            }
+        } else {
+            // Add new item to cart
+            this.cart.push({ ...product, quantity: quantityToAdd }); 
+        }
+        
+        localStorage.setItem('cart', JSON.stringify(this.cart)); // Save cart
+        this.updateHeader(); // Update header count
+        this.showToast(`${product.name} added to cart!`); // Show confirmation
+        
+        // Trigger cart icon animation
+        const cartIconElement = document.querySelector('[data-lucide="shopping-cart"]');
+        if (cartIconElement && cartIconElement.parentElement) {
+            cartIconElement.parentElement.classList.add('cart-shake-animation');
+            setTimeout(() => cartIconElement.parentElement.classList.remove('cart-shake-animation'), 820);
+        }
+    }
+
+    // Toggles a product's wishlist status
+    toggleWishlist(productId, event) {
+        if(event) event.stopPropagation(); // Prevent card click when clicking button
+        const product = this.products.find(p => p.id === productId);
+        product.wishlisted = !product.wishlisted; // Toggle status
+        
+        // Update wishlist in localStorage
+        const wishlistedIds = this.products.filter(p => p.wishlisted).map(p => p.id);
+        localStorage.setItem('wishlist', JSON.stringify(wishlistedIds));
+        
+        // Show confirmation message
+        this.showToast(product.wishlisted ? `${product.name} added to wishlist!` : `${product.name} removed from wishlist!`);
+        
+        // Re-render relevant parts of the UI
+        if (document.getElementById('page-products').classList.contains('active')) this.renderProductList();
+        if (document.getElementById('page-wishlist').classList.contains('active')) this.renderWishlistPage();
+        if (document.getElementById('page-product-detail').classList.contains('active')) {
+            // Find the specific button on the detail page and update its icon
+            const detailPageButton = document.querySelector('#page-product-detail button[onclick*="toggleWishlist"]');
+             if (detailPageButton) {
+                detailPageButton.innerHTML = product.wishlisted ? '<i data-lucide="heart" class="text-rose-500 fill-rose-500"></i>' : '<i data-lucide="heart" class="text-gray-600"></i>';
+                lucide.createIcons({ nodes: [detailPageButton] });
+             }
+        }
+        this.updateHeader(); // Update header wishlist count
+    }
+    
+    // Calculates and formats the estimated delivery date
+    getDeliveryDate(days) { 
+        const d = new Date(); 
+        d.setDate(d.getDate() + days); 
+        return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }); 
+    }
+    
+    // Generates HTML for star rating display
+    getStarRatingHTML(rating) {
+        let html = '<div class="flex items-center">';
+        for (let i = 1; i <= 5; i++) {
+            html += `<svg class="w-4 h-4 ${i <= rating ? 'text-amber-400' : 'text-gray-300'}" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`;
+        }
+        return html + `</div>`;
+    }
+
+    // Displays a short notification message (toast)
+    showToast(message, isError = false) {
+        const toast = document.createElement('div');
+        toast.className = `fixed bottom-5 right-5 ${isError ? 'bg-red-600' : 'bg-gray-800'} text-white px-6 py-3 rounded-lg shadow-lg transition-all duration-300 opacity-0 transform translate-y-4 z-50`;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        // Fade in
+        setTimeout(() => { toast.style.opacity = 1; toast.style.transform = 'translateY(0)'; }, 10);
+        // Fade out after 3 seconds
+        setTimeout(() => {
+            toast.style.opacity = 0; toast.style.transform = 'translateY(1rem)';
+            setTimeout(() => toast.remove(), 300); // Remove element after fade out
+        }, 3000);
+    }
+}
+
+// Create an instance of the app and initialize it when the DOM is ready
+const app = new EcommerceApp();
+document.addEventListener('DOMContentLoaded', () => app.init());
+</script>
+</body>
+</html>
